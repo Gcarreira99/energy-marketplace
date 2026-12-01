@@ -146,6 +146,29 @@ jobs:
               });
             }
 
+      # ---- weekly run: close the tracking issue once everything passes ----
+      - name: Close tracking issue
+        if: always() && github.event_name == 'schedule' && steps.guard.outcome == 'success' && steps.gitleaks.outcome == 'success'
+        uses: actions/github-script@v9
+        with:
+          script: |
+            const runUrl = `${context.serverUrl}/${context.repo.owner}/${context.repo.repo}/actions/runs/${context.runId}`;
+            const open = await github.rest.issues.listForRepo({
+              owner: context.repo.owner, repo: context.repo.repo,
+              state: 'open', labels: 'security-watchdog',
+            });
+            for (const issue of open.data) {
+              await github.rest.issues.createComment({
+                owner: context.repo.owner, repo: context.repo.repo,
+                issue_number: issue.number,
+                body: `security-watchdog passed on \`${context.ref}\`, closing. Run: ${runUrl}`,
+              });
+              await github.rest.issues.update({
+                owner: context.repo.owner, repo: context.repo.repo,
+                issue_number: issue.number, state: 'closed', state_reason: 'completed',
+              });
+            }
+
       - name: Fail if any check failed
         if: steps.guard.outcome == 'failure' || steps.gitleaks.outcome == 'failure'
         run: |
