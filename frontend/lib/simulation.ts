@@ -15,6 +15,8 @@ export type Household = {
   netKw: number;
   storedKwh: number;
   gridImportKwh: number;
+  generatedKwh: number;
+  consumedKwh: number;
 };
 
 export type MarketPrice = {

@@ -32,6 +32,10 @@ export class MarketActivityRepository {
     });
   }
 
+  findAll() {
+    return this.repository.find();
+  }
+
   findRecent(account?: string) {
     const query = this.repository
       .createQueryBuilder("activity")

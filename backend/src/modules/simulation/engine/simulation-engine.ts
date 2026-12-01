@@ -18,6 +18,9 @@ export type HouseholdSnapshot = {
   netKw: number;
   storedKwh: number;
   gridImportKwh: number;
+  // Running totals since the simulation started.
+  generatedKwh: number;
+  consumedKwh: number;
 };
 
 export type SimulationTotals = {
@@ -111,6 +114,8 @@ export class SimulationEngine {
         netKw: 0,
         storedKwh: 0,
         gridImportKwh: 0,
+        generatedKwh: 0,
+        consumedKwh: 0,
       });
     }
   }
@@ -140,6 +145,8 @@ export class SimulationEngine {
         netKw: round(generationKw - consumptionKw),
         storedKwh: round(Math.max(storedKwh, 0)),
         gridImportKwh: round(current.gridImportKwh + Math.max(-storedKwh, 0)),
+        generatedKwh: round(current.generatedKwh + generationKw * hours),
+        consumedKwh: round(current.consumedKwh + consumptionKw * hours),
       });
     }
 

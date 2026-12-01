@@ -4,6 +4,7 @@ import { RealtimeGateway } from "../../realtime/realtime.gateway";
 import { MarketActivityKind } from "../entities/market-activity.entity";
 import { IndexedOfferRepository } from "../repositories/indexed-offer.repository";
 import { MarketActivityRepository } from "../repositories/market-activity.repository";
+import { summarizeMarket } from "./market-analytics";
 
 const MARKETPLACE_ABI = [
   "event SellOrderCreated(uint256 indexed orderId, address indexed seller, uint256 quantity, uint256 price, uint256 timestamp)",
@@ -58,6 +59,14 @@ export class MarketplaceIndexerService implements OnModuleInit, OnModuleDestroy 
 
   async getHistory(account?: string) {
     return this.activityRepository.findRecent(account);
+  }
+
+  async getAnalytics() {
+    const [activity, activeOffers] = await Promise.all([
+      this.activityRepository.findAll(),
+      this.offerRepository.countActive(),
+    ]);
+    return summarizeMarket(activity, activeOffers, new Date());
   }
 
   private async backfill() {

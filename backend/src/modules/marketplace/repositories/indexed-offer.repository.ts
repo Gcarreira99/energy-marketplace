@@ -17,6 +17,10 @@ export class IndexedOfferRepository {
     });
   }
 
+  countActive() {
+    return this.repository.countBy({ active: true });
+  }
+
   findById(orderId: bigint) {
     return this.repository.findOneBy({ orderId: orderId.toString() });
   }

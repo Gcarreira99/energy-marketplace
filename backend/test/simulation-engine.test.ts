@@ -50,6 +50,10 @@ test("surplus accumulates and deficits are drawn from the grid", () => {
   assert.equal(consumer.storedKwh, 0);
   assert.ok(consumer.gridImportKwh > 0);
 
+  // Two one-hour ticks of sunny solar near its 13 kW peak.
+  assert.ok(solar.generatedKwh > 25 && solar.generatedKwh <= 26, `generated ${solar.generatedKwh}`);
+  assert.ok(consumer.consumedKwh > 0);
+
   const snapshot = engine.snapshot();
   assert.equal(snapshot.generationKw, solar.generationKw);
   assert.ok(Math.abs(snapshot.netKw - (snapshot.generationKw - snapshot.consumptionKw)) < 0.01);

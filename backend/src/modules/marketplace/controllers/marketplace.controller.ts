@@ -11,6 +11,11 @@ export class MarketplaceController {
     return this.indexer.getActiveOffers();
   }
 
+  @Get("analytics")
+  getAnalytics() {
+    return this.indexer.getAnalytics();
+  }
+
   @Get("history")
   getHistory(@Query("account") account?: string) {
     if (account !== undefined && !isAddress(account)) {
