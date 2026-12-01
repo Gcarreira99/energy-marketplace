@@ -11,17 +11,18 @@ import {
   ReferenceLine,
 } from "recharts";
 import { useAccount, useConnect, useDisconnect } from "wagmi";
+import { SupplyDemandChart, TradingVolumeChart } from "@/components/AnalyticsCharts";
 import { EnergySimulation } from "@/components/EnergySimulation";
 import { OnchainMarketplace } from "@/components/OnchainMarketplace";
 import { TransactionHistory } from "@/components/TransactionHistory";
+import { formatEther } from "viem";
+import { useMarketAnalytics } from "@/lib/analytics";
 import { useRealtime } from "@/lib/realtime";
 import { formatEthPerKwh, useSimulation, useSimulationFeed } from "@/lib/simulation";
 
-const producers = [
-  { name: "BrightSun Power", capacity: "68 MW" },
-  { name: "Northwind Grid", capacity: "54 MW" },
-  { name: "PeakStore Battery", capacity: "30 MW" },
-];
+function shortAddress(value: string) {
+  return `${value.slice(0, 6)}...${value.slice(-4)}`;
+}
 
 // Charts read better in micro-ETH: the default base price is 100 µETH per kWh.
 function weiToMicroEth(wei: string) {
@@ -47,6 +48,17 @@ export default function Home() {
     time: formatSimulatedHour(entry.simulatedTime),
     price: weiToMicroEth(entry.priceWeiPerKwh),
   }));
+
+  const analytics = useMarketAnalytics();
+  const topSeller = analytics?.topSellers[0];
+  const peakDemand = history.reduce<(typeof history)[number] | null>(
+    (peak, entry) => (!peak || entry.consumptionKw > peak.consumptionKw ? entry : peak),
+    null,
+  );
+  const producers = [...(simulation?.households ?? [])]
+    .filter((household) => household.generatedKwh > 0)
+    .sort((a, b) => b.generatedKwh - a.generatedKwh)
+    .slice(0, 3);
 
   function connectWallet() {
     const connector = connectors.find((candidate) => candidate.id === "mock") ?? connectors[0];
@@ -111,7 +123,12 @@ export default function Home() {
                   </div>
                   <div className="rounded-3xl bg-slate-50 p-4">
                     <p className="text-sm text-slate-500">Cleared volume</p>
-                    <p className="mt-2 text-xl font-semibold">4.8 GW</p>
+                    <p className="mt-2 text-xl font-semibold">{analytics ? `${analytics.volumeKwh} kWh` : "-"}</p>
+                    {analytics && (
+                      <p className="mt-1 text-xs font-medium text-slate-500">
+                        {analytics.trades} trade{analytics.trades === 1 ? "" : "s"} · {analytics.activeOffers} open offer{analytics.activeOffers === 1 ? "" : "s"}
+                      </p>
+                    )}
                   </div>
                 </div>
               </div>
@@ -160,15 +177,22 @@ export default function Home() {
                   <dl className="mt-6 grid gap-4">
                     <div className="rounded-3xl bg-slate-50 p-4">
                       <dt className="text-sm text-slate-500">Top seller</dt>
-                      <dd className="mt-2 text-lg font-semibold">BrightSun Power</dd>
+                      <dd className="mt-2 text-lg font-semibold">{topSeller ? shortAddress(topSeller.seller) : "No sales yet"}</dd>
+                      {topSeller && <dd className="text-xs text-slate-500">{topSeller.kwhSold} kWh sold</dd>}
                     </div>
                     <div className="rounded-3xl bg-slate-50 p-4">
                       <dt className="text-sm text-slate-500">Peak demand</dt>
-                      <dd className="mt-2 text-lg font-semibold">2.4 GW</dd>
+                      <dd className="mt-2 text-lg font-semibold">{peakDemand ? `${peakDemand.consumptionKw.toFixed(1)} kW` : "-"}</dd>
+                      {peakDemand && <dd className="text-xs text-slate-500">at {formatSimulatedHour(peakDemand.simulatedTime)}</dd>}
                     </div>
                     <div className="rounded-3xl bg-slate-50 p-4">
-                      <dt className="text-sm text-slate-500">Average latency</dt>
-                      <dd className="mt-2 text-lg font-semibold">84 ms</dd>
+                      <dt className="text-sm text-slate-500">Average trade price</dt>
+                      <dd className="mt-2 text-lg font-semibold">
+                        {analytics?.averagePriceWeiPerKwh ? formatEthPerKwh(analytics.averagePriceWeiPerKwh) : "No trades yet"}
+                      </dd>
+                      {analytics && analytics.trades > 0 && (
+                        <dd className="text-xs text-slate-500">{formatEther(BigInt(analytics.volumeWei))} ETH traded</dd>
+                      )}
                     </div>
                   </dl>
                 </div>
@@ -176,20 +200,23 @@ export default function Home() {
                 <div className="rounded-3xl border border-slate-200 bg-white p-6 shadow-sm shadow-slate-200/50">
                   <p className="text-sm font-medium text-slate-500">Top producers</p>
                   <div className="mt-5 space-y-3">
+                    {producers.length === 0 && <p className="text-sm text-slate-500">No solar generated yet.</p>}
                     {producers.map((producer) => (
-                      <div key={producer.name} className="flex items-center justify-between rounded-3xl bg-slate-50 px-4 py-3">
-                        <div>
-                          <p className="font-semibold text-slate-900">{producer.name}</p>
-                          <p className="text-sm text-slate-500">Capacity</p>
-                        </div>
-                        <span className="rounded-full bg-slate-200 px-3 py-1 text-sm font-semibold text-slate-700">
-                          {producer.capacity}
-                        </span>
+                      <div key={producer.id} className="rounded-3xl bg-slate-50 px-4 py-3">
+                        <p className="font-semibold text-slate-900">{producer.name}</p>
+                        <p className="mt-1 text-sm text-slate-500">
+                          <span className="font-semibold text-slate-700">{producer.generatedKwh.toFixed(0)} kWh</span> from {producer.solarCapacityKw} kW solar
+                        </p>
                       </div>
                     ))}
                   </div>
                 </div>
               </div>
+            </div>
+
+            <div className="grid gap-6">
+              <SupplyDemandChart history={history} />
+              <TradingVolumeChart buckets={analytics?.volumeByHour ?? []} />
             </div>
           </div>
 

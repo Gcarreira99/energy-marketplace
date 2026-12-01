@@ -38,6 +38,13 @@ The project currently includes a working end-to-end local marketplace slice:
 	`/v1/simulation/history` entry and every `simulation.tick` event. The
 	dashboard shows it live, charts it over the simulated day, and the offer
 	form suggests a total price at the market rate.
+- Analytics dashboard: `GET /v1/marketplace/analytics` summarizes the indexed
+	market history: trade count, cleared volume in kWh and ETH, average trade
+	price, open offers, the top five sellers by kWh sold, and kWh traded per
+	hour over the last 24 hours. The dashboard shows these in the summary card
+	and "Fast facts", ranks households by solar energy generated as "Top
+	producers", and charts supply against demand over the simulated day and
+	hourly trading volume. It refreshes on every `market.activity` event.
 - Real-time updates: the backend pushes events over a WebSocket at
 	`ws://<backend>/v1/realtime`. `simulation.tick` carries the full simulation
 	state on every update, and `market.activity` carries each new listing,
@@ -150,6 +157,9 @@ npm run release
 - Offers are event-indexed in SQLite. On a `market.activity` event the
 	frontend re-reads offers and history over REST rather than patching them
 	from the event payload.
+- Analytics are computed from the full activity table on each request and
+	simulation totals reset when the backend restarts, which is fine for a
+	demo-sized market but not for long-running history.
 - The surplus claim endpoint is unauthenticated and mints with the token owner
 	key. It is a local demo flow only.
 - Local development accounts and private keys are test-only and must never be
