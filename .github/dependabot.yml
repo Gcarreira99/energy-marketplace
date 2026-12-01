@@ -19,6 +19,18 @@ updates:
       day: monday
       time: "06:00"
     open-pull-requests-limit: 10
+    # Majors that are known to break the build stay out of the weekly batch,
+    # so one blocked package doesn't hold back every other update:
+    # - typescript 7 breaks the Nest CLI and frontend lint (backend/frontend stay on TS 6)
+    # - better-sqlite3 13 isn't in typeorm's peer range yet (npm ci fails with ERESOLVE)
+    # - eslint 10 isn't supported by eslint-config-next's plugins yet
+    ignore:
+      - dependency-name: typescript
+        update-types: ["version-update:semver-major"]
+      - dependency-name: better-sqlite3
+        update-types: ["version-update:semver-major"]
+      - dependency-name: eslint
+        update-types: ["version-update:semver-major"]
     groups:
       npm-version-updates:
         applies-to: version-updates
