@@ -52,6 +52,11 @@ The project currently includes a working end-to-end local marketplace slice:
 	"Live" badge while connected, reconnects with backoff, and falls back to
 	polling the REST endpoints while the socket is down. Connections from origins
 	other than `FRONTEND_ORIGIN` are refused.
+- Deployment-ready configuration: a Hardhat `amoy` network, Postgres support
+	in the backend through `DATABASE_URL`, a `GET /v1/health` check, an indexer
+	that backfills in block ranges and resumes after a restart, and a frontend
+	that targets the chain named by `NEXT_PUBLIC_CHAIN` (prices show in POL on
+	Amoy).
 - Local development bootstrap: starts Hardhat, deploys the contracts, seeds the
 	local wallet with test ETH and energy, generates ignored environment files,
 	and starts the backend and frontend.
@@ -116,6 +121,14 @@ already deployed with a funded wallet, the next `npm run dev` reuses it instead
 of redeploying, so local offers persist across restarts of the backend and
 frontend. If anything is left running in the background (for example after a
 crash), run `npm run dev:stop` to stop all local stack processes.
+
+## Deploy
+
+The hosted version runs the contracts on Polygon Amoy, the database on
+Supabase, the backend on Render (`render.yaml`) and the frontend on Vercel.
+[docs/deployment.md](docs/deployment.md) walks through each step and every
+environment variable. Without `DATABASE_URL` the backend keeps using a local
+SQLite file, so local development is unchanged.
 
 ## Useful Commands
 

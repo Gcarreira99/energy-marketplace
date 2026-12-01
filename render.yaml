@@ -1,0 +1,31 @@
+# Render Blueprint for the backend API. In Render, choose New > Blueprint and
+# pick this repository. Values marked sync: false are asked for on the first
+# deploy; see docs/deployment.md for what each one is.
+services:
+  - type: web
+    name: energy-marketplace-backend
+    runtime: node
+    plan: free
+    rootDir: backend
+    buildCommand: npm ci && npm run build
+    startCommand: npm start
+    healthCheckPath: /v1/health
+    envVars:
+      - key: NODE_VERSION
+        value: "22"
+      - key: RPC_URL
+        sync: false
+      - key: MARKETPLACE_ADDRESS
+        sync: false
+      - key: MARKETPLACE_DEPLOYMENT_BLOCK
+        sync: false
+      - key: ENERGY_TOKEN_ADDRESS
+        sync: false
+      - key: DATABASE_URL
+        sync: false
+      - key: FRONTEND_ORIGIN
+        sync: false
+      - key: SIMULATION_MINTER_PRIVATE_KEY
+        sync: false
+      - key: SIMULATION_HOME_WALLET
+        sync: false

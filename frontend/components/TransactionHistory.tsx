@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { formatEther } from "viem";
 import { useAccount } from "wagmi";
+import { nativeSymbol } from "@/lib/wagmi";
 import { useRealtime } from "@/lib/realtime";
 
 type MarketActivity = {
@@ -113,7 +114,7 @@ export function TransactionHistory() {
                 </span>
               </div>
               <p className="mt-1 text-sm text-slate-500">
-                Order #{entry.orderId} · {formatEther(BigInt(entry.priceWei))} ETH · {describe(entry)}
+                Order #{entry.orderId} · {formatEther(BigInt(entry.priceWei))} {nativeSymbol} · {describe(entry)}
               </p>
               <p className="mt-1 text-xs text-slate-400">
                 {formatTime(entry.blockTimestamp)} · Block {entry.blockNumber} · {entry.txHash.slice(0, 10)}...

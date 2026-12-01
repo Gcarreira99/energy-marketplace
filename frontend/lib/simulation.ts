@@ -2,6 +2,7 @@
 
 import { useEffect, useSyncExternalStore } from "react";
 import { useRealtime } from "@/lib/realtime";
+import { nativeSymbol } from "@/lib/wagmi";
 
 export type Weather = "sunny" | "cloudy" | "rainy";
 
@@ -128,8 +129,8 @@ export function useSimulation() {
   return useSyncExternalStore(subscribe, () => snapshot, () => snapshot);
 }
 
-// Formats a wei-per-kWh price as ETH with enough digits to stay readable.
+// Formats a wei-per-kWh price in the chain currency with enough digits to stay readable.
 export function formatEthPerKwh(weiPerKwh: string) {
   const eth = Number(BigInt(weiPerKwh)) / 1e18;
-  return `${eth.toPrecision(3)} ETH/kWh`;
+  return `${eth.toPrecision(3)} ${nativeSymbol}/kWh`;
 }

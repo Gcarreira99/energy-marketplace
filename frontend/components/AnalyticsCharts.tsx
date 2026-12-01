@@ -15,6 +15,7 @@ import {
 import { formatEther } from "viem";
 import type { VolumeBucket } from "@/lib/analytics";
 import type { SimulationHistoryEntry } from "@/lib/simulation";
+import { nativeSymbol } from "@/lib/wagmi";
 
 // Categorical slots 1 and 2 of the validated chart palette (blue, orange).
 const SUPPLY_COLOR = "#257de0";
@@ -87,7 +88,7 @@ export function TradingVolumeChart({ buckets }: { buckets: VolumeBucket[] }) {
         <YAxis stroke={AXIS_COLOR} allowDecimals={false} />
         <Tooltip
           cursor={{ fill: "#f1f5f9" }}
-          formatter={(value, _name, item) => [`${value} kWh in ${item.payload.trades} trade${item.payload.trades === 1 ? "" : "s"} (${item.payload.eth} ETH)`, "Volume"]}
+          formatter={(value, _name, item) => [`${value} kWh in ${item.payload.trades} trade${item.payload.trades === 1 ? "" : "s"} (${item.payload.eth} ${nativeSymbol})`, "Volume"]}
         />
         <Bar dataKey="kwh" fill={SUPPLY_COLOR} radius={[4, 4, 0, 0]} isAnimationActive={false} />
       </BarChart>

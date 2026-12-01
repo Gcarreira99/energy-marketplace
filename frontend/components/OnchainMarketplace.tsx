@@ -7,6 +7,7 @@ import {
   useConnect,
   useDisconnect,
   useReadContract,
+  useSwitchChain,
   useWaitForTransactionReceipt,
   useWriteContract,
 } from "wagmi";
@@ -19,6 +20,7 @@ import {
 import { ENERGY_BALANCE_CHANGED } from "@/lib/events";
 import { useRealtime } from "@/lib/realtime";
 import { formatEthPerKwh, useSimulation } from "@/lib/simulation";
+import { nativeSymbol, targetChain } from "@/lib/wagmi";
 
 type ActiveOffer = {
   orderId: string;
@@ -39,8 +41,10 @@ export function OnchainMarketplace() {
   const [offersError, setOffersError] = useState<string | null>(null);
   const [walletAvailabilityError, setWalletAvailabilityError] = useState<string | null>(null);
   const [pendingCreateStep, setPendingCreateStep] = useState<PendingCreateStep>(null);
-  const { address, isConnected } = useAccount();
+  const { address, isConnected, chainId: walletChainId } = useAccount();
   const { connect, connectors, error: connectError, isPending: isConnectPending } = useConnect();
+  const { switchChain, isPending: isSwitchPending } = useSwitchChain();
+  const isWrongChain = isConnected && walletChainId !== targetChain.id;
   const { disconnect } = useDisconnect();
   const marketPrice = useSimulation().state?.price;
 
@@ -115,6 +119,7 @@ export function OnchainMarketplace() {
       address: marketplaceAddress,
       abi: marketplaceAbi,
       functionName: "cancelOrder",
+      chainId: targetChain.id,
       args: [numericOrderId],
     });
   }
@@ -125,6 +130,7 @@ export function OnchainMarketplace() {
       address: marketplaceAddress,
       abi: marketplaceAbi,
       functionName: "buyEnergy",
+      chainId: targetChain.id,
       args: [numericOrderId],
       value: order.price,
     });
@@ -134,13 +140,13 @@ export function OnchainMarketplace() {
     const connector = connectors.find((candidate) => candidate.id === "mock") ?? connectors[0];
     if (typeof window === "undefined" || !("ethereum" in window)) {
       if (connector?.id === "mock") {
-        connect({ connector });
+        connect({ connector, chainId: targetChain.id });
         return;
       }
       setWalletAvailabilityError("No browser wallet detected. Install MetaMask or another injected wallet, then reload this page.");
       return;
     }
-    if (connector) connect({ connector });
+    if (connector) connect({ connector, chainId: targetChain.id });
   }
 
   function submitOffer() {
@@ -155,6 +161,7 @@ export function OnchainMarketplace() {
       address: energyTokenAddress,
       abi: energyTokenAbi,
       functionName: "approve",
+      chainId: targetChain.id,
       args: [marketplaceAddress, quantity],
     });
   }
@@ -171,6 +178,7 @@ export function OnchainMarketplace() {
       address: marketplaceAddress,
       abi: marketplaceAbi,
       functionName: "createSellOrder",
+      chainId: targetChain.id,
       args: [quantity, price],
     });
   }, [approvalHash, approvalSuccess, pendingCreateStep, priceInput, quantityInput, writeCreate]);
@@ -240,7 +248,7 @@ export function OnchainMarketplace() {
           <p className="text-sm font-medium uppercase tracking-[0.2em] text-cyan-300">On-chain desk</p>
           <h2 className="mt-2 text-2xl font-semibold tracking-tight">Trade a live energy order</h2>
           <p className="mt-2 max-w-xl text-sm leading-6 text-slate-300">
-            Connect an injected wallet to read an escrowed order and purchase it with the exact ETH price.
+            Connect an injected wallet to read an escrowed order and purchase it with the exact {nativeSymbol} price.
           </p>
         </div>
         {isConnected ? (
@@ -259,6 +267,15 @@ export function OnchainMarketplace() {
         )}
       </div>
 
+      {isWrongChain && (
+        <div className="mt-6 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-amber-400/30 bg-amber-300/10 p-4 text-sm text-amber-100">
+          <span>Your wallet is on another network. Switch to {targetChain.name} to trade.</span>
+          <button onClick={() => switchChain({ chainId: targetChain.id })} disabled={isSwitchPending} className="rounded-full bg-amber-300 px-4 py-2 font-semibold text-slate-950 disabled:cursor-wait disabled:opacity-60">
+            {isSwitchPending ? "Switching..." : `Switch to ${targetChain.name}`}
+          </button>
+        </div>
+      )}
+
       {!contractConfigured && (
         <p className="mt-6 rounded-2xl border border-amber-400/30 bg-amber-300/10 p-4 text-sm text-amber-100">
           Configure NEXT_PUBLIC_MARKETPLACE_ADDRESS before using on-chain actions.
@@ -274,7 +291,7 @@ export function OnchainMarketplace() {
           {isReading ? "Reading order..." : order ? (
             <div className="flex flex-wrap gap-x-5 gap-y-1">
               <span>{order.quantity.toString()} kWh</span>
-              <span>{formatEther(order.price)} ETH</span>
+              <span>{formatEther(order.price)} {nativeSymbol}</span>
               <span className={order.active ? "text-emerald-300" : "text-slate-400"}>{order.active ? "Active" : "Closed"}</span>
               {isOwnOrder && <span className="text-cyan-300">Your offer</span>}
             </div>
@@ -301,13 +318,13 @@ export function OnchainMarketplace() {
           <label className="text-sm text-slate-300">
             Total price (wei)
             <input value={priceInput} onChange={(event) => setPriceInput(event.target.value.replace(/[^0-9]/g, ""))} inputMode="numeric" className="mt-2 w-full rounded-2xl border border-slate-700 bg-slate-950 px-4 py-3 text-white outline-none focus:border-cyan-300" />
-            <span className="mt-1 block text-xs text-slate-400">{formatEther(BigInt(priceInput || "0"))} ETH</span>
+            <span className="mt-1 block text-xs text-slate-400">{formatEther(BigInt(priceInput || "0"))} {nativeSymbol}</span>
           </label>
         </div>
         {marketPrice && suggestedPrice !== null && (
           <div className="mt-3 flex flex-wrap items-center gap-3 text-sm text-slate-300">
             <span>
-              Market price {formatEthPerKwh(marketPrice.weiPerKwh)}, so {quantityInput || "0"} kWh ≈ {formatEther(suggestedPrice)} ETH
+              Market price {formatEthPerKwh(marketPrice.weiPerKwh)}, so {quantityInput || "0"} kWh ≈ {formatEther(suggestedPrice)} {nativeSymbol}
             </span>
             <button
               type="button"
@@ -340,7 +357,7 @@ export function OnchainMarketplace() {
           <div className="mt-3 flex flex-wrap gap-2">
             {offers.map((offer) => (
               <button key={offer.orderId} onClick={() => setOrderId(offer.orderId)} className="rounded-full border border-slate-700 px-3 py-2 text-left text-sm text-slate-200 hover:border-cyan-300">
-                Order #{offer.orderId} · {offer.quantity} kWh · {formatEther(BigInt(offer.priceWei))} ETH
+                Order #{offer.orderId} · {offer.quantity} kWh · {formatEther(BigInt(offer.priceWei))} {nativeSymbol}
               </button>
             ))}
           </div>

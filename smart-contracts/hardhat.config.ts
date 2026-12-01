@@ -33,6 +33,13 @@ export default defineConfig({
       type: "edr-simulated",
       chainType: "op",
     },
+    amoy: {
+      type: "http",
+      chainType: "generic",
+      chainId: 80002,
+      url: configVariable("AMOY_RPC_URL"),
+      accounts: [configVariable("AMOY_PRIVATE_KEY")],
+    },
     sepolia: {
       type: "http",
       chainType: "l1",

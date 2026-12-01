@@ -32,6 +32,14 @@ export class MarketActivityRepository {
     });
   }
 
+  async latestBlockNumber(): Promise<number | null> {
+    const row = await this.repository
+      .createQueryBuilder("activity")
+      .select("MAX(activity.blockNumber)", "latest")
+      .getRawOne<{ latest: number | string | null }>();
+    return row?.latest == null ? null : Number(row.latest);
+  }
+
   findAll() {
     return this.repository.find();
   }

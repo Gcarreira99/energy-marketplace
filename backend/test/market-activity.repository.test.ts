@@ -71,3 +71,36 @@ test("market activity is deduplicated, newest first, and filterable by account",
   await dataSource.destroy();
   await rm(directory, { recursive: true, force: true });
 });
+
+test("latest block number resumes the backfill after the newest stored event", async () => {
+  const directory = await mkdtemp(join(tmpdir(), "energy-marketplace-"));
+  const dataSource = new DataSource({
+    type: "better-sqlite3",
+    database: join(directory, "activity.sqlite"),
+    entities: [IndexedOffer, MarketActivity],
+    migrations: [CreateIndexedOffers1710000000000, CreateMarketActivity1710000000001],
+    migrationsRun: true,
+  });
+  await dataSource.initialize();
+  const repository = new MarketActivityRepository(dataSource.getRepository(MarketActivity));
+
+  assert.equal(await repository.latestBlockNumber(), null);
+  for (const [blockNumber, txHash] of [[12, "0x1"], [40, "0x2"], [25, "0x3"]] as const) {
+    await repository.record({
+      kind: "created",
+      orderId: txHash,
+      seller: SELLER,
+      buyer: null,
+      quantity: "1",
+      priceWei: "1",
+      blockNumber,
+      blockTimestamp: "1720000000",
+      txHash,
+      logIndex: 0,
+    });
+  }
+  assert.equal(await repository.latestBlockNumber(), 40);
+
+  await dataSource.destroy();
+  await rm(directory, { recursive: true, force: true });
+});
