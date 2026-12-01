@@ -1,4 +1,5 @@
 import { Column, Entity, Index, PrimaryColumn } from "typeorm";
+import { dateTimeColumn } from "../../../database/column-types";
 
 @Entity({ name: "indexed_offers" })
 @Index("idx_indexed_offers_active", ["active"])
@@ -30,6 +31,6 @@ export class IndexedOffer {
   @Column({ name: "created_log_index", type: "integer", nullable: true })
   createdLogIndex!: number | null;
 
-  @Column({ name: "updated_at", type: "datetime" })
+  @Column({ name: "updated_at", type: dateTimeColumn })
   updatedAt!: Date;
 }

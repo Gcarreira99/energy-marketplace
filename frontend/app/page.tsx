@@ -17,6 +17,7 @@ import { OnchainMarketplace } from "@/components/OnchainMarketplace";
 import { TransactionHistory } from "@/components/TransactionHistory";
 import { formatEther } from "viem";
 import { useMarketAnalytics } from "@/lib/analytics";
+import { nativeSymbol, targetChain } from "@/lib/wagmi";
 import { useRealtime } from "@/lib/realtime";
 import { formatEthPerKwh, useSimulation, useSimulationFeed } from "@/lib/simulation";
 
@@ -24,7 +25,7 @@ function shortAddress(value: string) {
   return `${value.slice(0, 6)}...${value.slice(-4)}`;
 }
 
-// Charts read better in micro-ETH: the default base price is 100 µETH per kWh.
+// Charts read better in micro-units: the default base price is 100 µETH (or µPOL) per kWh.
 function weiToMicroEth(wei: string) {
   return Number(BigInt(wei)) / 1e12;
 }
@@ -62,7 +63,7 @@ export default function Home() {
 
   function connectWallet() {
     const connector = connectors.find((candidate) => candidate.id === "mock") ?? connectors[0];
-    if (connector) connect({ connector });
+    if (connector) connect({ connector, chainId: targetChain.id });
   }
 
   return (
@@ -145,7 +146,7 @@ export default function Home() {
                     <p className="mt-1 text-xs text-slate-400">Base price + k × (demand - supply)</p>
                   </div>
                   <span className="rounded-full bg-slate-100 px-3 py-1 text-sm font-medium text-slate-600">
-                    µETH / kWh
+                    µ{nativeSymbol} / kWh
                   </span>
                 </div>
 
@@ -161,7 +162,7 @@ export default function Home() {
                       <CartesianGrid stroke="#e2e8f0" strokeDasharray="3 3" />
                       <XAxis dataKey="time" stroke="#64748b" minTickGap={24} />
                       <YAxis stroke="#64748b" domain={["auto", "auto"]} />
-                      <Tooltip formatter={(value) => [`${Number(value ?? 0).toFixed(1)} µETH/kWh`, "Price"]} />
+                      <Tooltip formatter={(value) => [`${Number(value ?? 0).toFixed(1)} µ${nativeSymbol}/kWh`, "Price"]} />
                       {price && (
                         <ReferenceLine y={weiToMicroEth(price.baseWeiPerKwh)} stroke="#94a3b8" strokeDasharray="4 4" label={{ value: "Base", position: "insideTopRight", fill: "#64748b", fontSize: 12 }} />
                       )}
@@ -191,7 +192,7 @@ export default function Home() {
                         {analytics?.averagePriceWeiPerKwh ? formatEthPerKwh(analytics.averagePriceWeiPerKwh) : "No trades yet"}
                       </dd>
                       {analytics && analytics.trades > 0 && (
-                        <dd className="text-xs text-slate-500">{formatEther(BigInt(analytics.volumeWei))} ETH traded</dd>
+                        <dd className="text-xs text-slate-500">{formatEther(BigInt(analytics.volumeWei))} {nativeSymbol} traded</dd>
                       )}
                     </div>
                   </dl>

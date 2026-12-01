@@ -16,6 +16,7 @@ const MARKETPLACE_ABI = [
 export class MarketplaceIndexerService implements OnModuleInit, OnModuleDestroy {
   private readonly contract: Contract;
   private readonly deploymentBlock: number;
+  private readonly blockRange: number;
 
   constructor(
     private readonly offerRepository: IndexedOfferRepository,
@@ -35,10 +36,16 @@ export class MarketplaceIndexerService implements OnModuleInit, OnModuleDestroy 
       throw new Error("MARKETPLACE_DEPLOYMENT_BLOCK must be a non-negative integer");
     }
 
+    this.blockRange = Number(process.env.INDEXER_BLOCK_RANGE ?? "2000");
+    if (!Number.isSafeInteger(this.blockRange) || this.blockRange < 1) {
+      throw new Error("INDEXER_BLOCK_RANGE must be a positive integer");
+    }
+
+    // Polling getLogs works on every RPC; many public endpoints drop log filters.
     this.contract = new Contract(
       marketplaceAddress,
       MARKETPLACE_ABI,
-      new JsonRpcProvider(rpcUrl),
+      new JsonRpcProvider(rpcUrl, undefined, { polling: true }),
     );
   }
 
@@ -69,52 +76,34 @@ export class MarketplaceIndexerService implements OnModuleInit, OnModuleDestroy 
     return summarizeMarket(activity, activeOffers, new Date());
   }
 
+  // Replays past events in block ranges small enough for public RPCs, resuming
+  // after the newest block already stored so a restart only fetches what's new.
   private async backfill() {
-    const createdEvents = await this.contract.queryFilter(
-      this.contract.filters.SellOrderCreated(),
-      this.deploymentBlock,
-      "latest",
-    );
-    for (const event of createdEvents) {
-      if (event instanceof EventLog && event.args) {
-        await this.handleOrderCreated(
-          event.args.orderId,
-          event.args.seller,
-          event.args.quantity,
-          event.args.price,
-          event.args.timestamp,
-          event,
-        );
-      }
-    }
+    const provider = this.contract.runner?.provider;
+    if (!provider) throw new Error("Marketplace contract has no provider");
+    const latestBlock = await provider.getBlockNumber();
+    const lastIndexed = await this.activityRepository.latestBlockNumber();
+    let fromBlock = Math.max(this.deploymentBlock, lastIndexed ?? 0);
 
-    const purchasedEvents = await this.contract.queryFilter(
-      this.contract.filters.EnergyPurchased(),
-      this.deploymentBlock,
-      "latest",
-    );
-    for (const event of purchasedEvents) {
-      if (event instanceof EventLog && event.args) {
-        await this.handleOrderPurchased(
-          event.args.orderId,
-          event.args.buyer,
-          event.args.seller,
-          event.args.quantity,
-          event.args.price,
-          event,
-        );
+    while (fromBlock <= latestBlock) {
+      const toBlock = Math.min(fromBlock + this.blockRange - 1, latestBlock);
+      const events = await this.contract.queryFilter("*", fromBlock, toBlock);
+      for (const event of events) {
+        if (event instanceof EventLog && event.args) await this.replay(event);
       }
+      fromBlock = toBlock + 1;
     }
+  }
 
-    const cancelledEvents = await this.contract.queryFilter(
-      this.contract.filters.SellOrderCancelled(),
-      this.deploymentBlock,
-      "latest",
-    );
-    for (const event of cancelledEvents) {
-      if (event instanceof EventLog && event.args) {
-        await this.handleOrderCancelled(event.args.orderId, event.args.seller, event);
-      }
+  private async replay(event: EventLog) {
+    const args = event.args;
+    switch (event.eventName) {
+      case "SellOrderCreated":
+        return this.handleOrderCreated(args.orderId, args.seller, args.quantity, args.price, args.timestamp, event);
+      case "EnergyPurchased":
+        return this.handleOrderPurchased(args.orderId, args.buyer, args.seller, args.quantity, args.price, event);
+      case "SellOrderCancelled":
+        return this.handleOrderCancelled(args.orderId, args.seller, event);
     }
   }
 

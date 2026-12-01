@@ -1,4 +1,4 @@
-import { Injectable } from "@nestjs/common";
+import { Injectable, ServiceUnavailableException } from "@nestjs/common";
 import { Contract, JsonRpcProvider, Wallet } from "ethers";
 
 const MARKETPLACE_ABI = [
@@ -16,17 +16,22 @@ export type SellOrder = {
 
 @Injectable()
 export class ContractClientService {
-  readonly marketplace: Contract;
+  // Null when BACKEND_PRIVATE_KEY is unset. Public deployments leave it unset
+  // so nobody can spend the backend wallet through the settle endpoint.
+  private readonly marketplace: Contract | null;
 
   constructor() {
     const rpcUrl = process.env.RPC_URL;
     const privateKey = process.env.BACKEND_PRIVATE_KEY;
     const marketplaceAddress = process.env.MARKETPLACE_ADDRESS;
 
-    if (!rpcUrl || !privateKey || !marketplaceAddress) {
-      throw new Error(
-        "RPC_URL, BACKEND_PRIVATE_KEY, and MARKETPLACE_ADDRESS are required",
-      );
+    if (!rpcUrl || !marketplaceAddress) {
+      throw new Error("RPC_URL and MARKETPLACE_ADDRESS are required");
+    }
+
+    if (!privateKey) {
+      this.marketplace = null;
+      return;
     }
 
     const provider = new JsonRpcProvider(rpcUrl);
@@ -34,8 +39,15 @@ export class ContractClientService {
     this.marketplace = new Contract(marketplaceAddress, MARKETPLACE_ABI, signer);
   }
 
+  private requireMarketplace() {
+    if (!this.marketplace) {
+      throw new ServiceUnavailableException("Backend settlement is not configured");
+    }
+    return this.marketplace;
+  }
+
   async getSellOrder(orderId: bigint): Promise<SellOrder> {
-    const order = await this.marketplace.getOrder(orderId);
+    const order = await this.requireMarketplace().getOrder(orderId);
     return {
       seller: order.seller,
       quantity: order.quantity,
@@ -46,6 +58,6 @@ export class ContractClientService {
   }
 
   buyEnergy(orderId: bigint, price: bigint) {
-    return this.marketplace.buyEnergy(orderId, { value: price });
+    return this.requireMarketplace().buyEnergy(orderId, { value: price });
   }
 }
